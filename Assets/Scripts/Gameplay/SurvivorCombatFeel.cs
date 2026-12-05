@@ -35,7 +35,7 @@ public sealed partial class SurvivorGame {
         if(amount<=0)return;
         foreach(var label in damageLabels)if(label.remaining<=0){
             label.origin=EnemyCenter(enemy)+Vector3.up*.16f;label.remaining=.55f;
-            label.text.text=(critical?"暴击 ":"")+amount;label.text.color=critical?new Color(1,.8f,.28f):Color.white;
+            label.text.text=SurvivorLocalization.T((critical?"暴击 ":"")+amount);label.text.color=critical?new Color(1,.8f,.28f):Color.white;
             label.root.position=label.origin;return;
         }
     }

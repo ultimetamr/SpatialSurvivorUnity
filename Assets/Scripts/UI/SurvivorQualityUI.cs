@@ -83,7 +83,7 @@ public sealed partial class SurvivorUI {
         foreach(var tile in skillTiles)if(tile&&compact)tile.SetActive(false);
         if(defense){foreach(var tile in skillTiles)if(tile)tile.SetActive(false);}
         statsText.gameObject.SetActive(!compact&&!defense);
-        tacticalText.gameObject.SetActive(compact||defense);tacticalText.text=game.TacticalStatus;
+        tacticalText.gameObject.SetActive(compact||defense);tacticalText.text=SurvivorLocalization.T(game.TacticalStatus);
         tacticalText.rectTransform.anchoredPosition=new Vector2(defense?-150:0,compact?-18:-122);
         tacticalText.rectTransform.sizeDelta=new Vector2(defense?470:800,35);
         repairButton.gameObject.SetActive(defense);trapButton.gameObject.SetActive(defense);

@@ -1,6 +1,6 @@
 namespace SpatialSurvivor {
 public static class SurvivorIdentity {
- public const string Name="幻域守卫";
+ public const string Name="Realm Wardens";
  public const string EnglishName="REALM WARDENS";
  public const string MenuTitle="幻域\n守卫";
  public const string Version="2.7.5";

@@ -70,7 +70,7 @@ public sealed partial class SurvivorGame {
         coreModel.position=CorePosition;coreModel.GetChild(0).localRotation=Quaternion.Euler(0,player.elapsed*30,12);
         var p=CorePosition+Vector3.up*.95f;var forward=p-platform.Head.transform.position;
         coreCanvas.transform.SetPositionAndRotation(p,Quaternion.LookRotation(forward.sqrMagnitude>.001f?forward:platform.Head.transform.forward));
-        coreText.text="守护晶核  "+Mathf.CeilToInt(CoreHealth)+" / 300";coreFill.rectTransform.localScale=new Vector3(CoreHealth/300,1,1);
+        coreText.text=SurvivorLocalization.T("守护晶核  "+Mathf.CeilToInt(CoreHealth)+" / 300");coreFill.rectTransform.localScale=new Vector3(CoreHealth/300,1,1);
     }
 }
 }
