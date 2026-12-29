@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import zipfile
@@ -38,9 +39,13 @@ def main():
     output = ROOT / "AndroidCloud"
     sdk = ROOT / "Packages/com.bytedance.pico.xr"
     dependencies = []
+    headers = {"User-Agent": "RealmWardens-build-export"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(
         "https://api.github.com/repos/Pico-Developer/PICO-Unity-SDK/git/trees/" + SDK_COMMIT + "?recursive=1",
-        headers={"User-Agent": "RealmWardens-build-export"})
+        headers=headers)
     with urllib.request.urlopen(request, timeout=30) as response:
         tree = {item["path"]: item for item in json.load(response)["tree"]}
 
@@ -116,12 +121,19 @@ def main():
     gradle = re.sub(r"\bversionCode\s+\d+", "versionCode " + str(identity["versionCode"]), gradle)
     gradle = re.sub(r"\bversionName\s+['\"][^'\"]+['\"]", "versionName '" + identity["version"] + "'", gradle)
     gradle_path.write_text(gradle, encoding="utf-8", newline="\n")
+    git = __import__("subprocess")
+    source_commit = git.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    # The snapshot itself and this exporter are generated-delivery files, so
+    # they should not make a clean Unity source tree appear dirty.
+    source_status = git.check_output(
+        ["git", "status", "--porcelain", "--untracked-files=normal", "--", ".",
+         ":!AndroidCloud", ":!Tools/Export-CloudGradle.py"],
+        cwd=ROOT, text=True)
     snapshot = {
         "version": identity["version"], "versionCode": identity["versionCode"],
         "packageName": identity["packageName"],
-        "sourceCommit": __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-        "sourceWorkingTreeDirty": bool(__import__("subprocess").check_output(
-            ["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT, text=True).strip()),
+        "sourceCommit": source_commit,
+        "sourceWorkingTreeDirty": bool(source_status.strip()),
         "unity": "6000.6.8f1", "configuration": "Development player, Android release packaging",
         "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
         "runtimeLibraryChange": "Official PICO 6.1.1 PxrPlatform AAR replaces local development archive; headset verification pending.",
