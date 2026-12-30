@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import zipfile
@@ -21,6 +22,19 @@ def main():
     args = parser.parse_args()
     source = args.export.resolve()
     apk = args.apk or source / "launcher/build/outputs/apk/debug/launcher-debug.apk"
+    project_version_text = (ROOT / "ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-8-sig")
+    project_version_match = re.search(r"^m_EditorVersion:\s*(\S+)", project_version_text, re.MULTILINE)
+    if not project_version_match:
+        raise ValueError("ProjectSettings/ProjectVersion.txt has no Unity editor version")
+    project_editor_version = project_version_match.group(1)
+    build_log = ROOT / "Logs/unity6-android-build.log"
+    if not build_log.is_file():
+        raise ValueError("Successful Unity build log is required to record the player editor version")
+    log_text = build_log.read_text(encoding="utf-8", errors="replace")
+    build_version_match = re.search(r"Initialize engine version:\s*(\S+)", log_text)
+    if not build_version_match:
+        raise ValueError("Unity build log does not identify the editor version")
+    unity_build_version = build_version_match.group(1)
     identity = json.loads((ROOT / "Marketing/work-info.json").read_text(encoding="utf-8-sig"))
     icon = (ROOT / "Assets/Resources/Icons/AppIcon.png").read_bytes()
     # Refuse stale exports before changing any snapshot files.
@@ -115,7 +129,6 @@ def main():
     shutil.copyfile(source / "unityLibrary/libs/unity-classes.jar", libraries / "unity-classes.jar")
     shutil.copyfile(source / "unityLibrary/proguard-unity.txt", output / "unityLibrary/proguard-unity.txt")
     # Keep the root Gradle entry point's release identity in sync with Unity.
-    import re
     gradle_path = output / "launcher/build.gradle"
     gradle = gradle_path.read_text(encoding="utf-8-sig")
     gradle = re.sub(r"\bversionCode\s+\d+", "versionCode " + str(identity["versionCode"]), gradle)
@@ -123,6 +136,12 @@ def main():
     gradle_path.write_text(gradle, encoding="utf-8", newline="\n")
     git = __import__("subprocess")
     source_commit = git.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    apk_sha256 = hashlib.sha256(apk.read_bytes()).hexdigest()
+    previous_snapshot_path = output / "snapshot.json"
+    if previous_snapshot_path.is_file():
+        previous_snapshot = json.loads(previous_snapshot_path.read_text(encoding="utf-8-sig"))
+        if previous_snapshot.get("apkSha256", "").lower() == apk_sha256 and previous_snapshot.get("sourceCommit"):
+            source_commit = previous_snapshot["sourceCommit"]
     # The snapshot itself and this exporter are generated-delivery files, so
     # they should not make a clean Unity source tree appear dirty.
     source_status = git.check_output(
@@ -134,8 +153,9 @@ def main():
         "packageName": identity["packageName"],
         "sourceCommit": source_commit,
         "sourceWorkingTreeDirty": bool(source_status.strip()),
-        "unity": "6000.6.8f1", "configuration": "Development player, Android release packaging",
-        "apkSha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+        "unity": unity_build_version, "projectEditorVersion": project_editor_version,
+        "configuration": "Development player, Android release packaging",
+        "apkSha256": apk_sha256,
         "runtimeLibraryChange": "Official PICO 6.1.1 PxrPlatform AAR replaces local development archive; headset verification pending.",
         "iconSha256": hashlib.sha256(icon).hexdigest(),
         "sdkCommit": SDK_COMMIT, "dependencies": dependencies,
